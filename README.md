@@ -50,7 +50,41 @@ A small Spring Boot e-commerce API with a responsive storefront served from the 
    ./mvnw spring-boot:run
    ```
 
-   Open [http://localhost:8081](http://localhost:8081). The store uses port `8081` by default so the metrics collector can use `8080`; Railway's `PORT` environment variable is honored when deployed.
+   Open [http://localhost:8081](http://localhost:8081). The store uses port `8081` by default so the metrics collector can use `8080`; Render's `PORT` environment variable is honored when deployed.
+
+## Deploy to Render
+
+The `render.yaml` Blueprint deploys the storefront and Spring Boot API together as one Docker web service. `Metricscollector` is a separate project and is not included in this deployment.
+
+### Provision MySQL
+
+This application requires MySQL; do not use a PostgreSQL service without first porting the existing schema and Flyway migrations. Create a managed MySQL database with a provider outside Render, then create a dedicated application user with permission to run the existing Flyway migrations and perform normal application reads and writes. The service connects using a JDBC URL such as `jdbc:mysql://HOST:PORT/DATABASE`; apply the database provider's TLS and network access instructions, and do not put credentials in the URL or Git.
+
+Render's [MySQL deployment guide](https://render.com/docs/deploy-mysql) describes running a MySQL Docker container as a private service with persistent storage. That is a database you operate, not a fully managed database product; you are responsible for its configuration, maintenance, and database-aware backups. This setup uses an external managed MySQL provider instead.
+
+### Create the Render service
+
+1. Push the e-commerce repository to GitHub and confirm the **Build and Test** workflow passes on the branch you plan to deploy.
+2. In Render, create a **Blueprint** from that GitHub repository. The `render.yaml` is at the repository root and defines the Dockerfile, the `/products` HTTP health check, and deployment after GitHub checks pass.
+3. Enter the prompted values for the service environment variables. The Blueprint sets `SPRING_PROFILES_ACTIVE=prod`; provide:
+
+   | Variable | Value |
+   | --- | --- |
+   | `SPRING_DATASOURCE_URL` | The provider's MySQL JDBC URL, for example `jdbc:mysql://HOST:PORT/DATABASE` |
+   | `SPRING_DATASOURCE_USERNAME` | The dedicated database user |
+   | `SPRING_DATASOURCE_PASSWORD` | That user's password |
+   | `JWT_SECRET` | A unique secret of at least 32 bytes; generate one with `openssl rand -base64 32` |
+   | `PAYSTACK_SECRET` | The Paystack test secret for testing, or the live secret only when ready for live payments |
+
+   `OPENROUTER_KEY` is optional and is only needed for the support feature; add it in the Render service settings if you use that feature. Leave `METRICS_COLLECTOR_URL` unset for now: production defaults it to blank, so events are not sent to localhost or a collector that has not been deployed. Do not add a Datadog key to the storefront; that belongs in the separate collector service later.
+
+4. Choose a Render service plan and review its current pricing before confirming. The Blueprint does not pin a plan.
+
+### Verify the first deployment
+
+- Check the Render deploy logs for a successful database connection, completed Flyway migrations, and a healthy service.
+- Open the service's public URL to confirm the storefront loads, then request `GET https://YOUR-SERVICE.onrender.com/products`; it should return HTTP `200` after the database is connected. An empty array is expected until products are added; use the **Add demo products** SQL below if needed.
+- Keep `METRICS_COLLECTOR_URL` unset until the collector is separately deployed and reachable. Use Paystack test credentials for test transactions; live payment behavior requires valid live credentials and a correctly configured webhook.
 
 ### Add demo products
 
@@ -78,19 +112,20 @@ Refresh the storefront to see them. Product images are illustrative and selected
 
 ## Activity logs and Datadog
 
-After successful account, cart, checkout, and payment actions, the backend sends compact events to `METRICS_COLLECTOR_URL` (defaults to `http://localhost:8080/api/metrics`). The call is asynchronous and best-effort: a collector outage does not fail a shopping action. Events avoid customer email, password, and payment details. The collector stores them in its MySQL `metrics_logs` table and forwards new events to Datadog Logs when its `DATADOG_API_KEY` is configured.
+After successful account, cart, checkout, and payment actions, the backend can send compact events to `METRICS_COLLECTOR_URL`. In the `dev` profile it defaults to `http://localhost:8080/api/metrics`; in production it defaults to blank until explicitly configured. The call is asynchronous and best-effort: a collector outage does not fail a shopping action. Events avoid customer email, password, and payment details. The collector stores them in its MySQL `metrics_logs` table and forwards new events to Datadog Logs when its `DATADOG_API_KEY` is configured.
 
-Example event types include `user_registered`, `cart_item_added`, `checkout_payment_initiated`, and `payment_succeeded`. Check them at `GET http://localhost:8080/api/metrics` or in Datadog Logs Explorer. If the collector is not running, the store still works; its logs will contain a warning that forwarding failed.
+Example event types include `user_registered`, `cart_item_added`, `checkout_payment_initiated`, and `payment_succeeded`. Check them at `GET http://localhost:8080/api/metrics` or in Datadog Logs Explorer. If a collector URL is configured but the collector is unreachable, the store still works and logs a forwarding warning; with the production URL unset, forwarding is simply disabled.
 
 ## Configuration
 
-`.env.example` lists local settings. For deployment, configure secrets as service environment variables rather than committing `.env`:
+`.env.example` lists local settings. For Render, configure secrets in the service environment rather than committing `.env` or adding credentials to `render.yaml`:
 
-- `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, and `SPRING_DATASOURCE_PASSWORD`
-- `JWT_SECRET` (use a securely generated secret of at least 32 bytes)
-- `PAYSTACK_SECRET` (use a Paystack test key for local testing)
-- `METRICS_COLLECTOR_URL` (use the private service URL in production)
-- `OPENROUTER_KEY` only if you use the support endpoint
+- `SPRING_PROFILES_ACTIVE=prod` selects the production profile; the Render Blueprint sets this value.
+- `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, and `SPRING_DATASOURCE_PASSWORD` connect to the external managed MySQL database.
+- `JWT_SECRET` must be a unique, securely generated secret of at least 32 bytes.
+- `PAYSTACK_SECRET` is needed for payments; use a test key until live payments are intentionally enabled.
+- `OPENROUTER_KEY` is optional and only needed for the support endpoint.
+- Leave `METRICS_COLLECTOR_URL` unset until the separate collector is deployed and configured.
 
 To run the product-response regression test:
 
