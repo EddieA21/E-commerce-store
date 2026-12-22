@@ -2,6 +2,7 @@ package com.eddieahiati.ecommerce.controllers;
 
 import com.eddieahiati.ecommerce.entities.Order;
 import com.eddieahiati.ecommerce.entities.OrderStatus;
+import com.eddieahiati.ecommerce.events.ActivityEventPublisher;
 import com.eddieahiati.ecommerce.repositories.OrderRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -22,7 +23,8 @@ import java.util.HexFormat;
 public class PaymentWebhookController {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
-    private final OrderRepository orderRepository; // Your order repository
+    private final OrderRepository orderRepository;
+    private final ActivityEventPublisher activityEventPublisher;
 
     @Value("${paystack.secret}")
     private String paystackSecretKey;
@@ -95,6 +97,7 @@ public class PaymentWebhookController {
         order.setStatus(OrderStatus.PAID);
         order.setCreatedAt(LocalDateTime.now());
         orderRepository.save(order);
+        activityEventPublisher.publish("payment_succeeded", "info", "order_id=" + order.getId());
 
         System.out.println("Payment successful for order: " + order.getId() + ", reference: " + reference);
     }
@@ -110,6 +113,7 @@ public class PaymentWebhookController {
 
         order.setStatus(OrderStatus.FAILED);
         orderRepository.save(order);
+        activityEventPublisher.publish("payment_failed", "error", "order_id=" + order.getId());
 
         System.out.println("Payment failed for reference: " + reference + ", reason: " + error);
     }

@@ -1,10 +1,149 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Title</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f4ee">
+    <title>Morrow — Everyday, considered</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
 </head>
 <body>
-    <h1>Hello World</h1>
+<div class="announcement">A little more thoughtful, a little less ordinary <span>·</span> Discover the Morrow edit</div>
+
+<header class="site-header">
+    <a class="wordmark" href="/" aria-label="Morrow home">morrow<span>.</span></a>
+    <nav class="main-nav" aria-label="Main navigation">
+        <a href="#collection">Shop all</a>
+        <a href="#our-way">Our way</a>
+    </nav>
+    <div class="header-actions">
+        <button class="icon-button account-button" id="account-open" type="button" aria-label="Open account">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"></circle><path d="M4.5 20a7.5 7.5 0 0 1 15 0"></path></svg>
+            <span class="account-label">Account</span>
+        </button>
+        <button class="icon-button cart-button" id="cart-open" type="button" aria-label="Open shopping bag">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l1 12H4L5 8Z"></path><path d="M9 9V6a3 3 0 0 1 6 0v3"></path></svg>
+            <span class="cart-label">Bag <span class="cart-count" id="cart-count">0</span></span>
+        </button>
+    </div>
+</header>
+
+<main>
+    <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+            <p class="eyebrow"><span class="eyebrow-line"></span> Fewer, better things</p>
+            <h1 id="hero-title">Make room for<br>the <em>everyday.</em></h1>
+            <p class="hero-description">Considered essentials for the rituals, little wins, and in-between moments that make a life.</p>
+            <a class="button button-dark" href="#collection">Find your next favourite <span aria-hidden="true">↗</span></a>
+            <div class="hero-note"><span class="note-mark">✳</span> Made to be used. Chosen to be kept.</div>
+        </div>
+        <div class="hero-art" aria-label="Still life of thoughtfully chosen everyday objects" role="img">
+            <div class="art-sun"></div>
+            <div class="art-vase art-vase-one"></div>
+            <div class="art-vase art-vase-two"></div>
+            <div class="art-book"></div>
+            <div class="art-caption"><span>01 / 03</span><span>Objects for living</span></div>
+            <div class="art-stamp">GOOD<br>THINGS<br>LAST</div>
+        </div>
+        <div class="hero-bottom"><span>Thoughtful design, everyday prices</span><span class="scroll-hint">Scroll to explore ↓</span></div>
+    </section>
+
+    <section class="collection-section" id="collection" aria-labelledby="collection-title">
+        <div class="collection-heading">
+            <div>
+                <p class="eyebrow">A small edit, made for you</p>
+                <h2 id="collection-title">The good stuff<span>.</span></h2>
+            </div>
+            <p class="collection-intro">Useful, beautiful, and never just for show.<br>Find something that feels like you.</p>
+        </div>
+        <div class="collection-tools">
+            <div class="category-filters" id="category-filters" aria-label="Filter by category">
+                <button class="filter-chip is-active" type="button" data-category="all">Everything</button>
+            </div>
+            <label class="search-box">
+                <span class="visually-hidden">Search products</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.5"></circle><path d="m16 16 4 4"></path></svg>
+                <input id="product-search" type="search" placeholder="Looking for something?" autocomplete="off">
+            </label>
+        </div>
+        <div class="product-grid" id="product-grid" aria-live="polite" aria-busy="true">
+            <div class="loading-card"><span class="loader"></span><p>Finding the good stuff…</p></div>
+        </div>
+        <p class="catalog-footnote">A thoughtfully small collection. New favourites arrive now and then.</p>
+    </section>
+
+    <section class="manifesto" id="our-way">
+        <div class="manifesto-mark" aria-hidden="true">m.</div>
+        <div>
+            <p class="eyebrow">A note from us</p>
+            <h2>Buy less.<br><em>Love it longer.</em></h2>
+        </div>
+        <p class="manifesto-copy">We believe the best things earn their place. We look for useful design, honest materials, and the kind of details you notice every day.</p>
+        <span class="manifesto-star" aria-hidden="true">✳</span>
+    </section>
+
+    <section class="newsletter" aria-labelledby="newsletter-title">
+        <div>
+            <p class="eyebrow">A good note, every so often</p>
+            <h2 id="newsletter-title">Stay in the know.</h2>
+        </div>
+        <form id="newsletter-form" class="newsletter-form">
+            <label class="visually-hidden" for="newsletter-email">Your email address</label>
+            <input id="newsletter-email" type="email" placeholder="Your email address" required>
+            <button type="submit" aria-label="Join the newsletter">Join us <span aria-hidden="true">→</span></button>
+        </form>
+        <p class="newsletter-message" id="newsletter-message" aria-live="polite">Just new things and good ideas. No noise.</p>
+    </section>
+</main>
+
+<footer class="site-footer">
+    <a class="wordmark" href="/" aria-label="Morrow home">morrow<span>.</span></a>
+    <p>Everyday, considered. <span>© <span id="current-year"></span> Morrow Supply</span></p>
+    <a href="#collection">Back to the good stuff ↑</a>
+</footer>
+
+<div class="drawer-scrim" id="drawer-scrim"></div>
+<aside class="cart-drawer" id="cart-drawer" aria-labelledby="cart-title" aria-hidden="true">
+    <div class="drawer-header">
+        <div><p class="eyebrow">Your picks</p><h2 id="cart-title">The bag<span>.</span></h2></div>
+        <button class="close-button" id="cart-close" type="button" aria-label="Close shopping bag">×</button>
+    </div>
+    <div class="cart-items" id="cart-items"><p class="cart-loading">Your bag is on its way…</p></div>
+    <div class="cart-footer">
+        <div class="subtotal-row"><span>Subtotal</span><strong id="cart-subtotal">GHS 0.00</strong></div>
+        <p class="shipping-note">Shipping and taxes calculated at checkout.</p>
+        <button class="button button-dark checkout-button" id="checkout-button" type="button">Continue to checkout <span aria-hidden="true">↗</span></button>
+        <button class="continue-shopping" id="continue-shopping" type="button">Keep looking</button>
+    </div>
+</aside>
+
+<dialog class="account-dialog" id="account-dialog" aria-labelledby="account-title">
+    <div class="account-dialog-inner">
+        <button class="close-button dialog-close" id="account-close" type="button" aria-label="Close account window">×</button>
+        <p class="eyebrow">Good to see you</p>
+        <h2 id="account-title">Your corner<span>.</span></h2>
+        <p class="account-intro" id="account-intro">Sign in to pick up where you left off, or make a little space for yourself.</p>
+        <div class="auth-tabs" role="tablist" aria-label="Account options">
+            <button class="auth-tab is-active" id="login-tab" type="button" role="tab" aria-selected="true">Sign in</button>
+            <button class="auth-tab" id="register-tab" type="button" role="tab" aria-selected="false">Create an account</button>
+        </div>
+        <form id="login-form" class="account-form">
+            <label>Email address<input name="email" type="email" autocomplete="email" required></label>
+            <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+            <button class="button button-dark" type="submit">Sign in <span aria-hidden="true">→</span></button>
+        </form>
+        <form id="register-form" class="account-form" hidden>
+            <label>Your name<input name="name" type="text" autocomplete="name" required minlength="2"></label>
+            <label>Email address<input name="email" type="email" autocomplete="email" required></label>
+            <label>Password<input name="password" type="password" autocomplete="new-password" required minlength="8"></label>
+            <button class="button button-dark" type="submit">Create account <span aria-hidden="true">→</span></button>
+        </form>
+        <button class="sign-out-button" id="sign-out-button" type="button" hidden>Sign out</button>
+        <p class="form-message" id="auth-message" role="status" aria-live="polite"></p>
+    </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

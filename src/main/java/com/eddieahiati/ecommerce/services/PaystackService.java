@@ -1,6 +1,7 @@
 package com.eddieahiati.ecommerce.services;
 
 import com.eddieahiati.ecommerce.entities.Order;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -11,6 +12,8 @@ import java.net.http.HttpResponse;
 
 @Service
 public class PaystackService {
+    @Value("${paystack.secret}")
+    private String paystackSecret;
 
     public String initializePayment(Order order) throws Exception {
         // Get customer email from order user
@@ -18,7 +21,7 @@ public class PaystackService {
 
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create("https://api.paystack.co/transaction/initialize"))
-                .header("Authorization", "Bearer " + System.getenv("PAYSTACK_SECRET"))
+                .header("Authorization", "Bearer " + paystackSecret)
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(jsonBody))
                 .build();

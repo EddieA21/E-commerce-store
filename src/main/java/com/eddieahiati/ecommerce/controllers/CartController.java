@@ -3,6 +3,7 @@ package com.eddieahiati.ecommerce.controllers;
 import com.eddieahiati.ecommerce.dtos.*;
 import com.eddieahiati.ecommerce.entities.Cart;
 import com.eddieahiati.ecommerce.entities.CartItem;
+import com.eddieahiati.ecommerce.events.ActivityEventPublisher;
 import com.eddieahiati.ecommerce.mappers.CartItemMapper;
 import com.eddieahiati.ecommerce.mappers.CartMapper;
 import com.eddieahiati.ecommerce.repositories.CartRepository;
@@ -23,11 +24,13 @@ public class CartController {
     private CartMapper cartMapper;
     private ProductRepository productRepository;
     private CartItemMapper cartItemMapper;
+    private ActivityEventPublisher activityEventPublisher;
 
     @PostMapping
     public ResponseEntity<CartDto> createCart() {
         var cart = new Cart();
         cartRepository.save(cart);
+        activityEventPublisher.publish("cart_created", "info", "cart_id=" + cart.getId());
 
         return ResponseEntity.status(HttpStatus.CREATED).body(cartMapper.cartDto(cart));
     }
@@ -72,6 +75,8 @@ public class CartController {
         }
 
         cartRepository.save(cart);
+        activityEventPublisher.publish("cart_item_added", "info",
+                "cart_id=" + cartId + " product_id=" + productIdRequest.getId() + " quantity=" + cartItem.getQuantity());
 
         return ResponseEntity.ok(cartItemMapper.productCartDto(cartItem));
     }
@@ -120,6 +125,8 @@ public class CartController {
 
         cartItem.setQuantity(updateQuantityDto.getQuantity());
         cartRepository.save(cart);
+        activityEventPublisher.publish("cart_item_updated", "info",
+                "cart_id=" + cartId + " product_id=" + productId + " quantity=" + cartItem.getQuantity());
 
         return ResponseEntity.ok(cartItemMapper.productCartDto(cartItem));
     }
@@ -147,8 +154,12 @@ public class CartController {
         }
 
         var cartItem = cart.getCartItems().stream().filter(item -> item.getProduct().getId().equals(productId)).findFirst().orElse(null);
+        if(cartItem == null) {
+            return ResponseEntity.notFound().build();
+        }
         cart.getCartItems().remove(cartItem);
         cartRepository.save(cart);
+        activityEventPublisher.publish("cart_item_removed", "info", "cart_id=" + cartId + " product_id=" + productId);
 
         return ResponseEntity.noContent().build();
     }
@@ -170,6 +181,7 @@ public class CartController {
 
         cart.getCartItems().clear();
         cartRepository.save(cart);
+        activityEventPublisher.publish("cart_cleared", "info", "cart_id=" + cartId);
 
         return ResponseEntity.noContent().build();
     }

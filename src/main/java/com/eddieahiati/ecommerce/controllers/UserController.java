@@ -3,6 +3,7 @@ package com.eddieahiati.ecommerce.controllers;
 import com.eddieahiati.ecommerce.dtos.*;
 import com.eddieahiati.ecommerce.entities.Profile;
 import com.eddieahiati.ecommerce.entities.Role;
+import com.eddieahiati.ecommerce.events.ActivityEventPublisher;
 import com.eddieahiati.ecommerce.mappers.UserMapper;
 import com.eddieahiati.ecommerce.repositories.UserRepository;
 import jakarta.validation.Valid;
@@ -22,6 +23,7 @@ public class UserController {
     private UserRepository userRepository;
     private UserMapper userMapper;
     private PasswordEncoder passwordEncoder;
+    private ActivityEventPublisher activityEventPublisher;
 
     @PostMapping
     public ResponseEntity<?> createUser(@Valid @RequestBody UserDto userDto) {
@@ -36,8 +38,9 @@ public class UserController {
         user.setPassword(passwordEncoder.encode(user.getPassword()));
         user.setRole(Role.USER);
         userRepository.save(user);
+        activityEventPublisher.publish("user_registered", "info", "user_id=" + user.getId());
 
-        return ResponseEntity.status(HttpStatus.CREATED).body(userDto);
+        return ResponseEntity.status(HttpStatus.CREATED).body(userMapper.userRequest(user));
     }
 
     @GetMapping

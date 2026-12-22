@@ -3,10 +3,12 @@ package com.eddieahiati.ecommerce.controllers;
 import com.eddieahiati.ecommerce.dtos.JwtResponse;
 import com.eddieahiati.ecommerce.dtos.LoginDto;
 import com.eddieahiati.ecommerce.dtos.UserRequest;
+import com.eddieahiati.ecommerce.events.ActivityEventPublisher;
 import com.eddieahiati.ecommerce.mappers.UserMapper;
 import com.eddieahiati.ecommerce.repositories.UserRepository;
 import com.eddieahiati.ecommerce.services.JwtService;
 import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.AllArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -25,20 +27,25 @@ public class AuthController {
     private JwtService jwtService;
     private UserMapper userMapper;
     private UserRepository userRepository;
+    private ActivityEventPublisher activityEventPublisher;
 
     @PostMapping("/login")
-    public ResponseEntity<JwtResponse> login(@RequestBody LoginDto loginDto, HttpServletResponse response) {
+    public ResponseEntity<JwtResponse> login(
+            @RequestBody LoginDto loginDto,
+            HttpServletRequest request,
+            HttpServletResponse response) {
         authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(loginDto.getEmail(), loginDto.getPassword()));
 
         var user = userRepository.findUserByEmail(loginDto.getEmail()).orElseThrow();
         var accessToken = jwtService.generateAccessToken(user);
         var refreshToken = jwtService.generateRefreshToken(user);
+        activityEventPublisher.publish("user_logged_in", "info", "user_id=" + user.getId());
 
         var cookie = new Cookie("refreshToken", refreshToken);
         cookie.setHttpOnly(true);
         cookie.setPath("/auth/refresh");
         cookie.setMaxAge(604800 );
-        cookie.setSecure(true);
+        cookie.setSecure(request.isSecure());
         response.addCookie(cookie);
 
         return ResponseEntity.ok(new JwtResponse(accessToken));

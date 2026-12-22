@@ -6,6 +6,7 @@ import com.eddieahiati.ecommerce.dtos.OrderIdDto;
 import com.eddieahiati.ecommerce.entities.Order;
 import com.eddieahiati.ecommerce.entities.OrderItem;
 import com.eddieahiati.ecommerce.entities.OrderStatus;
+import com.eddieahiati.ecommerce.events.ActivityEventPublisher;
 import com.eddieahiati.ecommerce.mappers.OrderIdDtoMapper;
 import com.eddieahiati.ecommerce.repositories.CartRepository;
 import com.eddieahiati.ecommerce.repositories.OrderRepository;
@@ -31,6 +32,7 @@ public class CheckoutController {
     private OrderIdDtoMapper orderIdDtoMapper;
     private UserRepository userRepository;
     private PaystackService paystackservice;
+    private ActivityEventPublisher activityEventPublisher;
 
     @PostMapping
     @Transactional
@@ -68,10 +70,14 @@ public class CheckoutController {
 
         try {
             String paymentUrl = paystackservice.initializePayment(order);
+            activityEventPublisher.publish("checkout_payment_initiated", "info",
+                    "order_id=" + order.getId());
             return ResponseEntity.ok(new CheckoutResponse(order.getId(), paymentUrl));
         } catch (Exception e) {
             order.setStatus(OrderStatus.FAILED);
             orderRepository.save(order);
+            activityEventPublisher.publish("checkout_payment_initialization_failed", "error",
+                    "order_id=" + order.getId());
             return ResponseEntity.internalServerError().body("Payment initialization failed");
         }
     }

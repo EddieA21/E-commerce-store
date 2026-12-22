@@ -10,7 +10,7 @@ import org.mapstruct.MappingTarget;
 @Mapper(componentModel = "spring")
 public interface ProductMapper {
     @Mapping(target = "categoryId", source = "category.id")
-    @Mapping(target = "description", source = "category.name")
+    @Mapping(target = "categoryName", source = "category.name")
     ProductDto productDto(Product product);
     Product product(ProductDto productDto);
     @Mapping(target = "id", ignore = true)

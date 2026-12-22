@@ -35,8 +35,8 @@ public class Product {
     @ManyToMany(mappedBy = "products")
     private List<User> users = new ArrayList<>();
 
-    @OneToOne(mappedBy = "product")
-    private OrderItem orderItem;
+    @OneToMany(mappedBy = "product")
+    private List<OrderItem> orderItems = new ArrayList<>();
 
     @OneToMany(mappedBy = "product")
     private List<CartItem> cartItems = new ArrayList<>();
