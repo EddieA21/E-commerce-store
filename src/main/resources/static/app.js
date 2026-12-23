@@ -8,17 +8,6 @@ const state = {
     search: ''
 };
 
-const productImages = [
-    'photo-1494438639946-1ebd1d20bf85',
-    'photo-1505740420928-5e560c06d30e',
-    'photo-1526170375885-4d8ecf77b99f',
-    'photo-1523275335684-37898b6baf30',
-    'photo-1490312278390-ab64016e0aa9',
-    'photo-1523381210434-271e8be1f52b',
-    'photo-1490481651871-ab68de25d43d',
-    'photo-1503602642458-232111445657'
-];
-
 const elements = {
     grid: document.querySelector('#product-grid'),
     filters: document.querySelector('#category-filters'),
@@ -147,14 +136,15 @@ function renderProducts() {
         return;
     }
 
-    elements.grid.innerHTML = filtered.map((product, index) => {
+    elements.grid.innerHTML = filtered.map(product => {
         const category = product.categoryName || 'Everyday things';
         const description = product.description || category;
-        const image = productImages[index % productImages.length];
+        const imageUrl = product.imageUrl?.trim();
         return `
             <article class="product-card">
                 <div class="product-art">
-                    <img src="https://images.unsplash.com/${image}?auto=format&fit=crop&w=900&q=82" alt="${escapeHtml(product.name)}" loading="lazy">
+                    ${imageUrl ? `<img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(product.name)}" loading="lazy">` : ''}
+                    <div class="product-image-placeholder" ${imageUrl ? 'hidden' : ''} aria-hidden="true">✳</div>
                     <span class="product-category">${escapeHtml(category)}</span>
                     <button class="quick-add" type="button" data-add-product="${Number(product.id)}" aria-label="Add ${escapeHtml(product.name)} to bag">
                         <span>Add to bag</span><span aria-hidden="true">+</span>
@@ -166,6 +156,13 @@ function renderProducts() {
                 </div>
             </article>`;
     }).join('');
+
+    elements.grid.querySelectorAll('.product-art img').forEach(image => {
+        image.addEventListener('error', () => {
+            image.hidden = true;
+            image.nextElementSibling.hidden = false;
+        }, { once: true });
+    });
 }
 
 function renderFilters() {
@@ -197,9 +194,12 @@ function renderCart() {
         const product = item.product || {};
         const id = Number(product.id);
         const initial = escapeHtml((product.name || 'M').trim().charAt(0).toUpperCase());
+        const thumbnail = product.imageUrl
+            ? `<img src="${escapeHtml(product.imageUrl)}" alt="" data-fallback="${initial}">`
+            : initial;
         return `
             <article class="cart-line">
-                <div class="cart-thumb" aria-hidden="true">${initial}</div>
+                <div class="cart-thumb" aria-hidden="true">${thumbnail}</div>
                 <div>
                     <h3>${escapeHtml(product.name || 'Everyday essential')}</h3>
                     <p>${money(product.price)} each</p>
@@ -213,6 +213,12 @@ function renderCart() {
                 <span class="cart-line-price">${money(item.totalPrice)}</span>
             </article>`;
     }).join('');
+
+    elements.cartItems.querySelectorAll('.cart-thumb img').forEach(image => {
+        image.addEventListener('error', () => {
+            image.parentElement.textContent = image.dataset.fallback;
+        }, { once: true });
+    });
 }
 
 async function refreshCart() {

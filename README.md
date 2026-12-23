@@ -94,14 +94,14 @@ The repository has no seed catalog or customer-facing product-admin screen. Afte
 USE ecommerce;
 INSERT INTO categories (name) VALUES ('Home');
 SET @home_category_id = LAST_INSERT_ID();
-INSERT INTO products (name, price, category_id) VALUES
-    ('Sculpted ceramic mug', 24.50, @home_category_id),
-    ('Oak desk tray', 42.00, @home_category_id),
-    ('Linen-bound journal', 18.00, @home_category_id),
-    ('Everyday carry tote', 36.00, @home_category_id);
+INSERT INTO products (name, price, category_id, image_url) VALUES
+    ('Sculpted ceramic mug', 24.50, @home_category_id, 'https://images.unsplash.com/photo-1494438639946-1ebd1d20bf85?auto=format&fit=crop&w=900&q=82'),
+    ('Oak desk tray', 42.00, @home_category_id, 'https://images.unsplash.com/photo-1503602642458-232111445657?auto=format&fit=crop&w=900&q=82'),
+    ('Linen-bound journal', 18.00, @home_category_id, 'https://images.unsplash.com/photo-1490312278390-ab64016e0aa9?auto=format&fit=crop&w=900&q=82'),
+    ('Everyday carry tote', 36.00, @home_category_id, 'https://images.unsplash.com/photo-1523381210434-271e8be1f52b?auto=format&fit=crop&w=900&q=82');
 ```
 
-Refresh the storefront to see them. Product images are illustrative and selected by the frontend because the current product model does not store image URLs.
+Refresh the storefront to see them. Each product's `image_url` is saved in MySQL and returned as `imageUrl` by the product API. The V17 migration adds this nullable column automatically on startup; existing products stay in place but have no image until you assign one. Find or provide a suitable image URL and include it when inserting a product, or update an existing row with `UPDATE products SET image_url = 'https://IMAGE-URL' WHERE id = PRODUCT_ID;`. You can also send `imageUrl` in the JSON body when creating or updating a product through the `/products` API. No JavaScript edit is needed for each product; if the URL is missing or unavailable, the storefront shows a placeholder.
 
 ## Storefront flow
 
