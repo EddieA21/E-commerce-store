@@ -42,7 +42,7 @@ A small Spring Boot e-commerce API with a responsive storefront served from the 
    ./mvnw spring-boot:run
    ```
 
-3. If you want store activity saved and forwarded to Datadog, start `Metricscollector` separately on port `8080`. Its MySQL credentials and Datadog API key belong in that project's environment, not in this storefront.
+3. If you want store activity saved and forwarded to Datadog, start `Metricscollector` separately on port `8080`. Set `METRICS_COLLECTOR_URL=http://localhost:8080/api/metrics` and set `METRICS_SERVICE_TOKEN` to the same generated secret configured in the collector. Its MySQL credentials and Datadog API key belong in that project's environment, not in this storefront.
 
 4. From this directory, start the store:
 
@@ -75,6 +75,7 @@ Render's [MySQL deployment guide](https://render.com/docs/deploy-mysql) describe
    | `SPRING_DATASOURCE_PASSWORD` | That user's password |
    | `JWT_SECRET` | A unique secret of at least 32 bytes; generate one with `openssl rand -base64 32` |
    | `PAYSTACK_SECRET` | The Paystack test secret for testing, or the live secret only when ready for live payments |
+   | `METRICS_SERVICE_TOKEN` | A shared secret of at least 32 bytes; use the same value in the collector when connecting it later |
 
    `OPENROUTER_KEY` is optional and is only needed for the support feature; add it in the Render service settings if you use that feature. Leave `METRICS_COLLECTOR_URL` unset for now: production defaults it to blank, so events are not sent to localhost or a collector that has not been deployed. Do not add a Datadog key to the storefront; that belongs in the separate collector service later.
 
@@ -114,7 +115,9 @@ Refresh the storefront to see them. Each product's `image_url` is saved in MySQL
 
 After successful account, cart, checkout, and payment actions, the backend can send compact events to `METRICS_COLLECTOR_URL`. In the `dev` profile it defaults to `http://localhost:8080/api/metrics`; in production it defaults to blank until explicitly configured. The call is asynchronous and best-effort: a collector outage does not fail a shopping action. Events avoid customer email, password, and payment details. The collector stores them in its MySQL `metrics_logs` table and forwards new events to Datadog Logs when its `DATADOG_API_KEY` is configured.
 
-Example event types include `user_registered`, `cart_item_added`, `checkout_payment_initiated`, and `payment_succeeded`. Check them at `GET http://localhost:8080/api/metrics` or in Datadog Logs Explorer. If a collector URL is configured but the collector is unreachable, the store still works and logs a forwarding warning; with the production URL unset, forwarding is simply disabled.
+The collector protects all `/api/metrics` endpoints with the shared `X-Service-Token` header. Configure `METRICS_SERVICE_TOKEN` to the same strong secret in both Render services, and set the storefront's `METRICS_COLLECTOR_URL` to the collector's HTTPS `/api/metrics` endpoint. Generate a value with `openssl rand -base64 32`; keep it only in service environment settings, never in the browser or Git. `METRICS_SERVICE_TOKEN` is included in `.env.example` for local setup.
+
+Example event types include `user_registered`, `cart_item_added`, `checkout_payment_initiated`, and `payment_succeeded`. Check them at `GET http://localhost:8080/api/metrics` with the `X-Service-Token` header set to `METRICS_SERVICE_TOKEN`, or in Datadog Logs Explorer. If a collector URL is configured but the collector is unreachable, the store still works and logs a forwarding warning; with the production URL unset, forwarding is simply disabled.
 
 ## Configuration
 
@@ -126,6 +129,7 @@ Example event types include `user_registered`, `cart_item_added`, `checkout_paym
 - `PAYSTACK_SECRET` is needed for payments; use a test key until live payments are intentionally enabled.
 - `OPENROUTER_KEY` is optional and only needed for the support endpoint.
 - Leave `METRICS_COLLECTOR_URL` unset until the separate collector is deployed and configured.
+- Set `METRICS_SERVICE_TOKEN` to the same secret used by the collector when enabling activity forwarding.
 
 To run the product-response regression test:
 

@@ -24,3 +24,4 @@ paystack:
 metrics:
   collector:
     url: ${METRICS_COLLECTOR_URL:http://localhost:8080/api/metrics}
+    token: ${METRICS_SERVICE_TOKEN:}

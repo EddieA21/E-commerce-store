@@ -21,14 +21,17 @@ public class ActivityEventPublisher {
     private final ApplicationEventPublisher eventPublisher;
     private final RestClient restClient;
     private final String collectorUrl;
+    private final String collectorToken;
 
     public ActivityEventPublisher(
             ApplicationEventPublisher eventPublisher,
             RestClient restClient,
-            @Value("${metrics.collector.url}") String collectorUrl) {
+            @Value("${metrics.collector.url}") String collectorUrl,
+            @Value("${metrics.collector.token:}") String collectorToken) {
         this.eventPublisher = eventPublisher;
         this.restClient = restClient;
         this.collectorUrl = collectorUrl;
+        this.collectorToken = collectorToken;
     }
 
     public void publish(String type, String level, String message) {
@@ -41,6 +44,10 @@ public class ActivityEventPublisher {
         if (collectorUrl.isBlank()) {
             return;
         }
+        if (collectorToken.isBlank()) {
+            logger.warn("Could not forward activity event '{}': the metrics service token is not configured", event.type());
+            return;
+        }
 
         var payload = List.of(Map.of(
                 "source", "ecommerce-store",
@@ -51,6 +58,7 @@ public class ActivityEventPublisher {
         try {
             restClient.post()
                     .uri(collectorUrl)
+                    .header("X-Service-Token", collectorToken)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(payload)
                     .retrieve()

@@ -19,7 +19,8 @@ class ActivityEventPublisherTest {
     @Test
     void forwardsActivityAsCollectorLogBatch() throws Exception {
         var requestBody = new AtomicReference<String>();
-        var server = startCollector(201, requestBody);
+        var requestToken = new AtomicReference<String>();
+        var server = startCollector(201, requestBody, requestToken);
 
         try {
             var publisher = publisherFor(server);
@@ -30,6 +31,7 @@ class ActivityEventPublisherTest {
             assertEquals("cart_item_added", event.get("type").asText());
             assertEquals("info", event.get("level").asText());
             assertEquals("product_id=42 quantity=1", event.get("message").asText());
+            assertEquals("test-shared-token-with-more-than-32-bytes", requestToken.get());
         } finally {
             server.stop(0);
         }
@@ -37,7 +39,7 @@ class ActivityEventPublisherTest {
 
     @Test
     void collectorFailureDoesNotEscapeThePublisher() throws Exception {
-        var server = startCollector(503, new AtomicReference<>());
+        var server = startCollector(503, new AtomicReference<>(), new AtomicReference<>());
 
         try {
             var publisher = publisherFor(server);
@@ -48,10 +50,14 @@ class ActivityEventPublisherTest {
         }
     }
 
-    private HttpServer startCollector(int status, AtomicReference<String> requestBody) throws Exception {
+    private HttpServer startCollector(
+            int status,
+            AtomicReference<String> requestBody,
+            AtomicReference<String> requestToken) throws Exception {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/api/metrics", exchange -> {
             requestBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            requestToken.set(exchange.getRequestHeaders().getFirst("X-Service-Token"));
             exchange.sendResponseHeaders(status, -1);
             exchange.close();
         });
@@ -64,6 +70,7 @@ class ActivityEventPublisherTest {
         return new ActivityEventPublisher(
                 (ApplicationEventPublisher) event -> { },
                 RestClient.builder().build(),
-                url);
+                url,
+                "test-shared-token-with-more-than-32-bytes");
     }
 }

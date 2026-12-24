@@ -19,3 +19,5 @@ services:
         sync: false
       - key: PAYSTACK_SECRET
         sync: false
+      - key: METRICS_SERVICE_TOKEN
+        sync: false
