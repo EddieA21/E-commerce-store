@@ -21,3 +21,21 @@ services:
         sync: false
       - key: METRICS_SERVICE_TOKEN
         sync: false
+      - key: OTEL_TRACES_EXPORTER
+        value: otlp
+      - key: OTEL_METRICS_EXPORTER
+        value: none
+      - key: OTEL_LOGS_EXPORTER
+        value: none
+      - key: OTEL_INSTRUMENTATION_COMMON_DB_QUERY_SANITIZATION_ENABLED
+        value: "true"
+      - key: OTEL_EXPORTER_OTLP_TRACES_PROTOCOL
+        value: http/protobuf
+      - key: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
+        value: https://otlp.datadoghq.com/v1/traces
+      - key: OTEL_EXPORTER_OTLP_TRACES_HEADERS
+        sync: false
+      - key: OTEL_SERVICE_NAME
+        value: morrow-store
+      - key: OTEL_RESOURCE_ATTRIBUTES
+        value: deployment.environment.name=production,service.version=1.0.0

@@ -42,7 +42,7 @@ A small Spring Boot e-commerce API with a responsive storefront served from the 
    ./mvnw spring-boot:run
    ```
 
-3. If you want store activity saved and forwarded to Datadog, start `Metricscollector` separately on port `8080`. Set `METRICS_COLLECTOR_URL=http://localhost:8080/api/metrics` and set `METRICS_SERVICE_TOKEN` to the same generated secret configured in the collector. Its MySQL credentials and Datadog API key belong in that project's environment, not in this storefront.
+3. If you want store activity saved and forwarded to Datadog Logs, start `Metricscollector` separately on port `8080`. Set `METRICS_COLLECTOR_URL=http://localhost:8080/api/metrics` and set `METRICS_SERVICE_TOKEN` to the same generated secret configured in the collector. The collector's MySQL credentials and Logs-forwarding Datadog API key belong in that project's environment. Backend APM is a separate Render-only path configured below.
 
 4. From this directory, start the store:
 
@@ -76,8 +76,9 @@ Render's [MySQL deployment guide](https://render.com/docs/deploy-mysql) describe
    | `JWT_SECRET` | A unique secret of at least 32 bytes; generate one with `openssl rand -base64 32` |
    | `PAYSTACK_SECRET` | The Paystack test secret for testing, or the live secret only when ready for live payments |
    | `METRICS_SERVICE_TOKEN` | A shared secret of at least 32 bytes; use the same value in the collector when connecting it later |
+   | `OTEL_EXPORTER_OTLP_TRACES_HEADERS` | Secret header value: `dd-api-key=YOUR_DATADOG_API_KEY,compute_stats=true` |
 
-   `OPENROUTER_KEY` is optional and is only needed for the support feature; add it in the Render service settings if you use that feature. Leave `METRICS_COLLECTOR_URL` unset for now: production defaults it to blank, so events are not sent to localhost or a collector that has not been deployed. Do not add a Datadog key to the storefront; that belongs in the separate collector service later.
+   `OPENROUTER_KEY` is optional and is only needed for the support feature; add it in the Render service settings if you use that feature. Leave `METRICS_COLLECTOR_URL` unset for now: production defaults it to blank, so events are not sent to localhost or a collector that has not been deployed. The Datadog API key in the OTLP header is server-side only; never place it in the storefront or source code. The separate `Metricscollector` service continues to own its own key configuration for Logs forwarding.
 
 4. Choose a Render service plan and review its current pricing before confirming. The Blueprint does not pin a plan.
 
@@ -111,6 +112,18 @@ Refresh the storefront to see them. Each product's `image_url` is saved in MySQL
 - Checkout creates an order and redirects to Paystack. Use Paystack test credentials for local testing; a successful payment status is set by the signed Paystack webhook.
 - The access token is kept in `sessionStorage`; the refresh token is an HTTP-only cookie. The cart ID is kept in `localStorage` so a guest cart survives a page refresh.
 
+## Datadog APM traces
+
+The container includes the pinned OpenTelemetry Java agent and sends backend traces directly to Datadog over HTTPS. The Render Blueprint enables only OTLP trace export; its Logs and Metrics exporters are disabled. This APM path is separate from the e-commerce activity events sent to `Metricscollector` and does not configure Browser RUM, Render service-health monitoring, or custom business metrics.
+
+The Render Blueprint uses the US1 endpoint by default: `https://otlp.datadoghq.com/v1/traces`. Confirm the site shown in your Datadog organization and change `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` in the Render service if it is different. Common alternatives are `https://otlp.us3.datadoghq.com/v1/traces` (US3), `https://otlp.us5.datadoghq.com/v1/traces` (US5), `https://otlp.datadoghq.eu/v1/traces` (EU1), and `https://otlp.ap1.datadoghq.com/v1/traces` (AP1). See [Datadog's OTLP traces intake documentation](https://docs.datadoghq.com/opentelemetry/setup/otlp_ingest/traces/) for current site endpoints.
+
+In Render, set the secret `OTEL_EXPORTER_OTLP_TRACES_HEADERS` to `dd-api-key=YOUR_DATADOG_API_KEY,compute_stats=true`. Use a Datadog API key (not an application key); do not add quotes or put the value in Git. Other trace settings are `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL=http/protobuf`, `OTEL_TRACES_EXPORTER=otlp`, `OTEL_METRICS_EXPORTER=none`, `OTEL_LOGS_EXPORTER=none`, `OTEL_SERVICE_NAME=morrow-store`, and `OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=production,service.version=1.0.0` (these are declared in `render.yaml`). SQL query-value sanitization is explicitly enabled, and HTTP header/body capture is left disabled. Save the environment settings and redeploy.
+
+To verify, after deployment request `GET https://YOUR-SERVICE.onrender.com/products` a few times. In Datadog, open **APM → Services**, select `morrow-store` and `env:production`, then open a fresh trace for the `/products` request. The first trace may take a few minutes to appear. Review the span attributes and confirm they contain no credentials, request/response bodies, or payment details. The Java agent does not capture HTTP headers or bodies by default; do not enable header/body capture for this project. APM traces help investigate request behavior and latency; they do not prevent failures on their own.
+
+If the service starts but traces do not arrive, check that the endpoint matches your Datadog site and that the secret contains the exact `dd-api-key=...` header format. A `403` commonly indicates a site/key mismatch. Check Render logs for exporter errors, and generate a new request after correcting settings; changing the key does not backfill old traces.
+
 ## Activity logs and Datadog
 
 After successful account, cart, checkout, and payment actions, the backend can send compact events to `METRICS_COLLECTOR_URL`. In the `dev` profile it defaults to `http://localhost:8080/api/metrics`; in production it defaults to blank until explicitly configured. The call is asynchronous and best-effort: a collector outage does not fail a shopping action. Events avoid customer email, password, and payment details. The collector stores them in its MySQL `metrics_logs` table and forwards new events to Datadog Logs when its `DATADOG_API_KEY` is configured.
@@ -130,6 +143,7 @@ Example event types include `user_registered`, `cart_item_added`, `checkout_paym
 - `OPENROUTER_KEY` is optional and only needed for the support endpoint.
 - Leave `METRICS_COLLECTOR_URL` unset until the separate collector is deployed and configured.
 - Set `METRICS_SERVICE_TOKEN` to the same secret used by the collector when enabling activity forwarding.
+- `OTEL_EXPORTER_OTLP_TRACES_HEADERS` contains the Datadog API key for backend APM trace intake and must remain a Render secret; the trace endpoint and service metadata are declared in `render.yaml`.
 
 To run the product-response regression test:
 
