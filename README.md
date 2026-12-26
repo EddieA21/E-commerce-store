@@ -88,6 +88,64 @@ Render's [MySQL deployment guide](https://render.com/docs/deploy-mysql) describe
 - Open the service's public URL to confirm the storefront loads, then request `GET https://YOUR-SERVICE.onrender.com/products`; it should return HTTP `200` after the database is connected. An empty array is expected until products are added; use the **Add demo products** SQL below if needed.
 - Keep `METRICS_COLLECTOR_URL` unset until the collector is separately deployed and reachable. Use Paystack test credentials for test transactions; live payment behavior requires valid live credentials and a correctly configured webhook.
 
+## Datadog Synthetic API test
+
+Use one read-only HTTP API test to check that the public product catalog is reachable and returns usable JSON. The current target URL is `https://e-commerce-store-t74g.onrender.com/products`; confirm the public hostname in the Render dashboard before creating the test. This check does not need authentication, request headers, or a request body, and it does not change store data.
+
+1. Before running or scheduling anything, review the Synthetic Monitoring usage and billing details for your Datadog organization and the current [Datadog pricing information](https://www.datadoghq.com/pricing/). Check included usage, current consumption, and the estimated monthly runs for both planned tests; do not assume manual or scheduled Synthetic runs are free.
+2. In Datadog, open **Digital Experience → Synthetic Monitoring**, create a new **API test**, and choose **HTTP**. Name it something recognizable, such as `Morrow - public product catalog`; set the method to `GET` and the URL to the target above. Leave authentication, headers, and body empty.
+3. Use **Test URL** (or the equivalent manual-run control in the current UI) first. Add these assertions:
+   - **Status code** is `200`.
+   - **Header** `Content-Type` contains `application/json`.
+   - **Body / JSON Schema** validates the response against this schema (choose JSON Schema Draft 7 if the editor asks). It requires a non-empty array of products with the stable fields exposed by `ProductDto`, without depending on a particular product name:
+
+   ```json
+   {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+       "type": "object",
+       "required": ["id", "name", "price"],
+       "properties": {
+         "id": { "type": "integer" },
+         "name": { "type": "string", "minLength": 1 },
+         "price": { "type": "number" }
+       }
+     }
+   }
+   ```
+
+4. Select exactly **one Datadog-managed location**. Run manually and inspect the response and each assertion before enabling a recurring schedule. If you choose to schedule it after reviewing your account's costs and usage, use the least frequent interval available that still meets your needs and keep the single location; each additional run and location can increase usage.
+5. To verify a fresh result, open the test's results/history and confirm a recent timestamp, **Passed** status, the selected location, and the three expected assertions. Do not describe the check as passing until your own manual run shows that result.
+
+The Render free web service may sleep when idle. Its first request after a quiet period can be slow or time out while the service wakes; that one cold-start result is not by itself proof of a persistent outage. Open the storefront to wake it, wait for it to respond, and run the API test manually again. Repeated failures after the service is warm should be investigated as real API, database, or deployment failures. An empty product list also fails the non-empty catalog assertion; add products to the same database before interpreting that result as a service outage. For current HTTP-test configuration details, see [Datadog's HTTP Testing documentation](https://docs.datadoghq.com/synthetics/api_tests/http_tests/).
+
+## Datadog Synthetic browser smoke test
+
+Use a short browser test to confirm the public storefront loads and the catalog is rendered. Confirm the current public hostname in Render; the home-page target is `https://e-commerce-store-t74g.onrender.com/`.
+
+**Approved side effect:** on startup, `app.js` calls `ensureCart()`. A fresh browser context with no saved cart ID sends `POST /carts`; `CartController.createCart()` persists an empty guest cart and emits a `cart_created` activity event. You approved this limited side effect for the Synthetic browser test. The browser test must not add cart items, register/sign in, enter credentials, or trigger checkout/payment. Depending on browser storage reuse, repeated fresh runs may create additional empty cart rows and log events; factor that into your run-usage and data-retention decisions.
+
+1. In Datadog **Digital Experience → Synthetic Monitoring**, create a **Browser test** and start recording at the storefront home-page URL. Select exactly one Datadog-managed location. If Render has been idle, wake it first with the read-only `GET https://e-commerce-store-t74g.onrender.com/products` request; that avoids an extra homepage visit just to wake the service.
+2. Add or record assertions for these existing page elements, in this order:
+   - Verify the Morrow home landmark is present using the header wordmark selector `header .wordmark[aria-label="Morrow home"]` (or verify the page title contains `Morrow`).
+   - On `#product-grid`, assert that the `aria-busy` attribute becomes `false`. This waits for the initial catalog request and render path to finish; use a suitable step timeout.
+   - Assert that at least one element matching `.product-card` is present. Do not assert on a particular product name or remote product image; neither is needed to verify that catalog cards rendered.
+3. Keep the journey to navigation and these assertions. Do not click the account, cart, add-to-bag, checkout, or payment controls. Save the test and run it manually first; inspect the result, screenshot, and assertions.
+4. Review Datadog's current [Synthetic Monitoring pricing](https://www.datadoghq.com/pricing/) and your organization's usage before enabling a schedule. Keep the one location and choose the least frequent schedule that meets your needs; browser-test run usage depends on executions, locations, and the number of steps. A manual run may also count toward usage.
+5. Verify a fresh result in the test's results/history: it should show a recent timestamp, **Passed** status, the selected location, and the Morrow/catalog assertions. No passing result or screenshot is claimed by this repository guide; capture your own result after it passes.
+
+The home page may load while catalog data is still being fetched, so checking only the page title is insufficient. The `aria-busy` state is set to `false` whether the catalog request succeeds or fails; the separate `.product-card` assertion is what distinguishes a rendered catalog from an empty or error state. Product images use external URLs and are lazy-loaded, so image availability is not part of this smoke test. See [Datadog's browser-test step documentation](https://docs.datadoghq.com/synthetics/browser_tests/test_steps/) for the current assertion controls.
+
+### Troubleshooting Synthetic test results
+
+- **API test returns `200` with `[]`, or the browser shows the empty-catalog message:** the endpoint is reachable, but the database has no products. Add products to the same remote database used by the Render service, then rerun the tests.
+- **API test cannot connect or returns a server error:** first verify the URL and host in Render. If the service is warm and the failure continues, inspect Render deploy logs for startup, MySQL connectivity, Flyway, or application errors; do not treat an isolated cold-start timeout as a confirmed outage.
+- **The browser page or Morrow landmark does not load:** confirm the home-page URL is the storefront service (not the collector), then inspect the browser test's failed step and current Render deployment/health status.
+- **`aria-busy` never becomes `false`:** the page did not complete its catalog load/render path. Inspect the browser test's network/request results for `GET /products`, then check the Render logs and database connectivity.
+- **`aria-busy` is `false` but `.product-card` is absent:** check `GET /products` directly. An empty JSON array means catalog data is missing; a non-empty response with no cards points to a frontend rendering issue.
+- **A run is slow or usage is higher than expected:** free Render can sleep and cold-start; wake it with `GET /products` and rerun manually. In Datadog, review current plan/usage and the test's frequency, selected locations, retries, and browser steps before scheduling or repeating runs. Also watch for the approved empty guest-cart rows and `cart_created` logs that fresh browser contexts may produce.
+
 ### Add demo products
 
 The repository has no seed catalog or customer-facing product-admin screen. After the first startup has run the migrations, add a category and sample products in MySQL:
